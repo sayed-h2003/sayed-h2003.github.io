@@ -122,7 +122,7 @@ window.doLogin=function(){
     start();
   },function(e){$('lbtn').disabled=false;$('lerr').textContent='تعذّر الاتصال: '+e.message;});
 };
-window.logout=function(){var k=LS('cd_dev');if(k)rpc('app_dev_revoke',{p_key:k},null).then(function(){},function(){});LS('cd_dev',null);try{sessionStorage.removeItem('cd_tok');}catch(e){}S.tok='';show(false);};
+window.logout=function(){var k=LS('cd_dev');if(k)rpc('app_dev_revoke',{p_key:k},null).then(function(){},function(){});LS('cd_dev',null);/* (V4.738) خروج كامل من الجهاز: مفتاح «تذكّر الجهاز» بتاع البرنامج الرئيسي (نفس النطاق) يتلغى من الخادم ويتمسح — إلا لو localStorage.v738_off_cdlogout='1' */if(LS('v738_off_cdlogout')!=='1'){var mk=LS('mfDevKey');if(mk){rpc('app_dev_revoke',{p_key:mk},null).then(function(){},function(){});LS('mfDevKey',null);}toast('تم الخروج من صفحة العهدة ومن البرنامج على الجهاز ده');}try{sessionStorage.removeItem('cd_tok');}catch(e){}S.tok='';show(false);};
 function show(inApp){$('login').hidden=inApp;$('app').hidden=!inApp;}
 function resume(){
   try{var c=JSON.parse(sessionStorage.getItem('cd_tok')||'null');if(c&&c.t&&c.e-Date.now()>600000){S.tok=c.t;S.exp=c.e;S.user=c.u;return Promise.resolve(true);}}catch(e){}
