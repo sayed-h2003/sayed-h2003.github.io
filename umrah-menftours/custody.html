@@ -407,7 +407,10 @@ function canEdit(r){
   if(r.by===S.user||(S.d&&S.d.acct))return{ok:true};
   return{ok:false,why:'الحركة دي سجّلها مستخدم تاني ('+(r.by||'—')+') — التعديل والحذف لصاحبها أو للمحاسب.'};
 }
-function stTag(r){return r.st==='done'?'<span class="tag t-ok">مُقيَّد'+(r.entry?' · <span dir="ltr">'+esc(r.entry)+'</span>':'')+'</span>':r.st==='redo'?'<span class="tag t-edit" title="معدّلة — بانتظار إعادة الاعتماد">✏ معدّلة · بانتظار الاعتماد</span>':'<span class="tag t-wait">بانتظار المحاسب</span>';}
+/* (V4.748 · 455) ختم الشيت: الحركة اتعدلت أو اتمسحت من شيت العهدة (cd_rows.srcs) */
+function srcTag(r){var z=S.d&&S.d.srcs&&r&&r.id?S.d.srcs[r.id]:null;if(!z)return'';return z.s==='sheet-del'?' <span class="tag t-edit" title="صف الحركة اتمسح من الشيت'+(z.at?' ('+esc(z.at)+')':'')+' — الحركة لسه موجودة هنا">🗑 اتمسح من الشيت</span>':' <span class="tag t-edit" title="القيم اتعدلت من الشيت'+(z.at?' ('+esc(z.at)+')':'')+'">📄 عُدّل من الشيت</span>';}
+function stTag(r){return stTag0(r)+srcTag(r);}
+function stTag0(r){return r.st==='done'?'<span class="tag t-ok">مُقيَّد'+(r.entry?' · <span dir="ltr">'+esc(r.entry)+'</span>':'')+'</span>':r.st==='redo'?'<span class="tag t-edit" title="معدّلة — بانتظار إعادة الاعتماد">✏ معدّلة · بانتظار الاعتماد</span>':'<span class="tag t-wait">بانتظار المحاسب</span>';}
 var tCust=makeTable('cust',{box:'tw-cust',key:function(r){return r.k;},empty:'مفيش حركات في الفترة دي — جرّب «الكل» أو وسّع التاريخ',
   rowCls:function(r){return r.st==='redo'?'pend':'';},
   cols:[
