@@ -1198,8 +1198,13 @@ function stExcl(d){var r=d.roles||[];return ' ⚠ مستبعد من الرصيد
 function r2(n){return Math.round((Number(n)||0)*100)/100;}
 // الدفعات بتسدد الحجوزات الأقدم أول (بتاريخ القيد). كل مبلغ بيتقرّب لقرشين وقت القراءة. حجز بالاتجاه العكسي (إلغاء/خصم/تخفيض سعر) بيتخصم من حجز بنفس المرجع، وإلا بيزيد دفعات نفس الدور.
 // طرف عميل ومورد: الدفتر مفيهوش دور على صفوف الدفعات (hb_led.pid/dir = نص نوع الدفعة بس) فالتوزيع تقريبي.
-function stPay(A){if(!A||A._pay)return;var rs=A.roles||[],single=rs.length===1,mixed=rs.indexOf('client')>=0&&rs.indexOf('supplier')>=0,T=today(),pS=0,pC=0,B={sup:[],cli:[]},rv=[],n=0;
+// (V4.757) نوع الكشف المضبوط (cfg.st[i].t: sup/cli ⇒ A.t في cd_stmt) هو اللي بيحدد: مورد = الحجوزات الدائنة بس وأي مدين (دفعة/يدوي/حجز على جهة المدين) بيسدد · عميل = العكس.
+function stTy(A){var rs=A.roles||[];if(rs.length===1)return rs[0]==='supplier'?'sup':'cli';return A.t==='sup'||A.t==='cli'?A.t:'';}   // نوع الحساب نفسه (دليل الحسابات) أولاً؛ طرف بدورين ⇒ نوع الكشف المضبوط
+function stPay(A){if(!A||A._pay)return;var ty=stTy(A),rs=A.roles||[],single=rs.length===1,mixed=!ty&&rs.indexOf('client')>=0&&rs.indexOf('supplier')>=0,T=today(),pS=0,pC=0,B={sup:[],cli:[]},rv=[],n=0;
   (A.rows||[]).forEach(function(x){n++;if(x.excluded)return;var dd=r2(x.debit),cc=r2(x.credit);
+    if(ty){var sp0=ty==='sup',av=sp0?cc:dd,ov=sp0?dd:cc;
+      if(/^bk/.test(x.kind)){if(av>0)B[ty].push([x,av,n]);if(ov>0){if(x.kind==='bk-'+(sp0?'supplier':'client')||x.kind==='bk')rv.push([ty,ov,String(x.ref||'')]);else if(sp0)pS+=ov;else pC+=ov;}}
+      else if(sp0)pS+=dd-cc;else pC+=cc-dd;return;}
     if(/^bk/.test(x.kind)){var sp=x.kind==='bk-supplier'||(x.kind==='bk'&&single&&rs[0]==='supplier'),a=sp?cc:dd,o=sp?dd:cc,side=sp?'sup':'cli';
       if(a>0)B[side].push([x,a,n]);if(o>0)rv.push([side,o,String(x.ref||'')]);}
     else if(single){if(rs[0]==='supplier'){pS+=dd-cc;}else{pC+=cc-dd;}}else{pS+=dd;pC+=cc;}});
@@ -1219,7 +1224,8 @@ function stUnView(A){stPay(A);var bal=0,tv=0,tp=0,L=[];
     return Object.assign({},x,{_u:{ref:x.ref||'',party:x.counterparty||'',hotel:bi.hotel||String(x.note||''),ci:x.checkIn||x.date||'',co:x.checkOut||'',nights:bi.nights,brk:bi.brk,val:x._amt,paid:x._pd,rem:x._rem,bal:bal,pay:x._pay}});});
   var R=Object.assign({},A);R.rows=rows;R.start='أول الحساب';R.end=dstr(today());R.unTot={n:rows.length,val:tv,paid:tp,rem:bal};R.unMixed=!!A._mixed;
   var lb=A.totals&&A.totals.balance!=null?r2(A.totals.balance):null,rl=A.roles||[];
-  if(lb!=null&&!A._mixed){var ex=rl[0]==='supplier'?-lb:lb;if(Math.abs(r2(bal)-Math.max(ex,0))>0.01)R.unWarn=1;}   // آخر رصيد تراكمي لازم يساوي رصيد الدفتر (لو موجب)
+  var tp0=stTy(A);
+  if(lb!=null&&tp0){var ex=tp0==='sup'?-lb:lb;if(Math.abs(r2(bal)-Math.max(ex,0))>0.01)R.unWarn=1;}   // آخر رصيد تراكمي لازم يساوي رصيد الدفتر (لو موجب)
   return R;}
 var UNC=[{id:'ref',l:'المرجع',w:90,k:'ref'},{id:'party',l:'العميل / المورد',w:150,k:'party'},{id:'hotel',l:'الفندق',w:200,k:'hotel'},{id:'ci',l:'من',w:92,k:'ci'},{id:'co',l:'إلى',w:92,k:'co'},{id:'nights',l:'الليالي',w:62,k:'nights',n:1},
   {id:'brk',l:'توزيع الغرف',w:200,k:'brk'},{id:'val',l:'القيمة',w:96,k:'val',n:1,m:1},{id:'paid',l:'المسدد',w:96,k:'paid',n:1,m:1},{id:'rem',l:'المتبقي',w:100,k:'rem',n:1,m:1},{id:'bal',l:'الرصيد',w:110,k:'bal',n:1,m:1},{id:'pay',l:'الحالة',w:100,k:'pay'}];
