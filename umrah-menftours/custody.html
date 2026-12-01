@@ -128,6 +128,12 @@ tr.pend td{background:var(--hl)!important}
 .kv{display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:4px 12px;font-size:14px}.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:700;overflow-wrap:anywhere}
 .colrow{display:flex;gap:6px;align-items:center;border:1px solid var(--ln);border-radius:8px;padding:5px 8px;margin-bottom:5px}
 .colrow label{flex:1;display:flex;gap:6px;align-items:center;margin:0;color:var(--ink);font-size:14px}.colrow input{width:auto}
+/* (469) اختيار الطرف المقابل من قايمة الحسابات (بحث تنبئي) */
+.pabox{position:fixed;z-index:55;background:var(--card);color:var(--ink);border:1px solid var(--ln);border-radius:10px;box-shadow:var(--shadow);max-height:260px;overflow:auto;font-size:13.5px}
+.pabox .pi{padding:7px 10px;cursor:pointer;border-bottom:1px solid var(--ln);display:flex;gap:8px;align-items:baseline}.pabox .pi:last-child{border-bottom:0}
+.pabox .pi.on,.pabox .pi:hover{background:var(--blue-bg)}.pabox .pi b{font-variant-numeric:tabular-nums;direction:ltr;color:var(--mut);font-size:12px;flex:none}.pabox .pi small{color:var(--mut);font-size:11px;margin-inline-start:auto}
+.pabox .pe{padding:8px 10px;color:var(--mut)}
+input.pacc.ok{border-color:var(--green);background-image:none}
 #dp{position:fixed;z-index:50;background:var(--card);border:1px solid var(--ln);border-radius:11px;box-shadow:var(--shadow);padding:9px;width:248px}
 #dp .dh{display:flex;align-items:center;gap:4px;margin-bottom:7px}#dp .dh b{flex:1;text-align:center;font-size:13px}
 #dp .dh button,#dp .df button{background:var(--card);color:var(--ink);border:1px solid var(--ln);border-radius:7px;font-size:12px;padding:2px 8px}
@@ -408,7 +414,7 @@ tr.rej td{background:var(--red-bg)!important}
         <div><label for="nIn">وارد</label><input id="nIn" class="num" inputmode="decimal"></div>
         <div><label for="nOut">منصرف</label><input id="nOut" class="num" inputmode="decimal"></div>
         <div class="w2"><label for="nDesc">البيان</label><input id="nDesc"></div>
-        <div class="w2" id="nPartyBox" hidden><label for="nParty">الطرف الآخر (اختياري)</label><input id="nParty"></div>
+        <div class="w2" id="nPartyBox" hidden><label for="nParty">الطرف الآخر (اختياري)</label><input id="nParty" autocomplete="off" placeholder="اكتب جزء من اسم الحساب أو رقمه"></div>
         <div class="w2"><button class="btn b1" type="button" id="nAdd">➕ تسجيل</button></div>
       </div>
       <div class="err" id="nErr" role="alert"></div>
@@ -603,7 +609,7 @@ var lastFocus=null;
 function dlg(h){lastFocus=document.activeElement;$('dlg').innerHTML=h+'<div style="text-align:left;margin-top:12px"><button type="button" class="btn b3" id="dx">إغلاق</button></div>';$('ov').hidden=false;$('dx').onclick=closeDlg;var f=$('dlg').querySelector('input,select,button');if(f)f.focus();}
 function closeDlg(){if(typeof attFree==='function')attFree();$('ov').hidden=true;if(lastFocus&&lastFocus.focus)lastFocus.focus({preventScroll:true});}
 $('ov').onclick=function(e){if(e.target===this)closeDlg();};
-function closeAll(){if(typeof attFree==='function')attFree();$('onl').hidden=true;$('ov').hidden=true;$('pop').hidden=true;$('dp').hidden=true;$('pv').hidden=true;$('rmov').hidden=true;RM=null;}
+function closeAll(){if(typeof attFree==='function')attFree();if(typeof paHide==='function')paHide();$('onl').hidden=true;$('ov').hidden=true;$('pop').hidden=true;$('dp').hidden=true;$('pv').hidden=true;$('rmov').hidden=true;RM=null;}
 
 // ═══════════════ العهدة ═══════════════
 var STL={pending:'بانتظار المحاسب',done:'مُقيَّد',redo:'معدّلة — بانتظار إعادة الاعتماد',edit:'تعديل بانتظار الاعتماد',rej:'تعديل غير معتمد'};
@@ -625,6 +631,51 @@ function attOff(){return LS('v749_off_cdatt')==='1';}
 function pinKey(r){return r.id!=null?String(r.id):r.k;}
 var CUST={op:{},tin:{},tout:{}};
 function see(){return !!(S.d&&S.d.see);}
+/* ═══ (V4.752 · 469) الطرف المقابل = اختيار من قايمة الحسابات بالبحث التنبئي (نفس قاعدة اختيار الحساب في قيود البرنامج).
+   القايمة بتتجاب مرة (cd_accts — {same} بالـ ver) ومتخزنة في المتصفح. الاسم بيتحفظ كـ party والكود كـ party_acc.
+   الخادم مش فيه 469 / موقوف ⇒ نص حر زي الأول. إيقاف من المتصفح: localStorage.v752_off_cdparty='1' ═══ */
+var PA={rows:null,map:{},acc:'',busy:false,off:false,box:null,inp:null,list:[],i:-1};
+function paOn(){return see()&&!PA.off&&LS('v752_off_cdparty')!=='1';}
+function paReady(){return paOn()&&PA.acc===S.acc&&!!PA.rows;}
+function paNorm(s){return String(s||'').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
+  .replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d);}).replace(/\s+/g,' ').trim();}
+function paSet(rows){PA.rows=rows.map(function(r){return{c:String(r[0]),n:String(r[1]||''),h:paNorm(r[0]+' '+r[1])};});PA.map={};PA.rows.forEach(function(r){PA.map[r.c]=r.n;});PA.acc=S.acc;}
+function paLoad(cb){
+  if(!paOn()){if(cb)cb();return;}if(PA.acc===S.acc&&PA.rows){if(cb)cb();return;}if(PA.busy)return;PA.busy=true;var acc=S.acc,ck='cd_accts|'+acc,c=null;
+  try{c=JSON.parse(sessionStorage.getItem(ck)||'null');}catch(e){c=null;}   // الكاش للجلسة بس (sessionStorage) ويتمسح مع الخروج
+  rpc('cd_accts',{p_acc:acc,p_ver:c&&c.ver||null}).then(function(d){PA.busy=false;if(acc!==S.acc)return;
+    if(d&&d.off){PA.off=true;paField();return;}
+    if(d&&d.same&&c&&c.rows)paSet(c.rows);else if(d&&d.rows){paSet(d.rows);try{sessionStorage.setItem(ck,JSON.stringify({ver:d.ver,rows:d.rows}));}catch(e){}}
+    paField();if(cb)cb();
+  },function(e){PA.busy=false;if(e.status===404||/PGRST202|Could not find|cd_accts/.test(e.message||''))PA.off=true;paField();});}
+// حقول الطرف (تسجيل جديد + التعديل): class pacc بس لما القايمة جاهزة
+function paField(){var on=paReady();['nParty','eP'].forEach(function(id){var el=$(id);if(!el)return;el.classList.toggle('pacc',on);el.placeholder=on?'اكتب جزء من اسم الحساب أو رقمه واختار من القائمة':'';
+  if(on&&el.dataset.code&&!el.value)el.value=PA.map[el.dataset.code]||'';el.classList.toggle('ok',on&&!!el.dataset.code);});}
+function paBox(){if(PA.box)return PA.box;var b=document.createElement('div');b.className='pabox';b.hidden=true;b.setAttribute('role','listbox');document.body.appendChild(b);
+  b.addEventListener('pointerdown',function(e){var it=e.target.closest('[data-i]');if(!it)return;e.preventDefault();paPick(+it.dataset.i);});return(PA.box=b);}
+function paClear(){try{[sessionStorage,localStorage].forEach(function(st){for(var i=st.length-1;i>=0;i--){var k=st.key(i);if(k&&k.indexOf('cd_accts|')===0)st.removeItem(k);}});}catch(e){}}
+function paHide(){if(PA.box)PA.box.hidden=true;PA.i=-1;}
+function paShow(inp){if(!paReady())return;PA.inp=inp;var toks=paNorm(inp.value).split(' ').filter(Boolean),L=[];
+  for(var j=0;toks.length&&j<PA.rows.length&&L.length<60;j++){var r=PA.rows[j];if(toks.every(function(t){return r.h.indexOf(t)>=0;}))L.push(r);}
+  PA.list=L;PA.i=L.length?0:-1;var b=paBox();
+  b.innerHTML=L.length?L.map(function(r,i){return '<div class="pi'+(i===0?' on':'')+'" data-i="'+i+'" role="option"><b>'+esc(r.c)+'</b><span>'+esc(r.n)+'</span></div>';}).join(''):'<div class="pe">'+(toks.length?'مفيش حساب مطابق — اكتب جزء تاني من الاسم أو الرقم':'ابدأ الكتابة: جزء من اسم الحساب أو رقمه')+'</div>';
+  var rc=inp.getBoundingClientRect(),w=Math.min(Math.max(rc.width,260),window.innerWidth-16);b.style.width=w+'px';b.style.left=Math.max(8,Math.min(window.innerWidth-w-8,rc.right-w))+'px';
+  b.hidden=false;var below=window.innerHeight-rc.bottom;if(below<200&&rc.top>below){b.style.top='';b.style.bottom=(window.innerHeight-rc.top+2)+'px';}else{b.style.bottom='';b.style.top=(rc.bottom+2)+'px';}}
+function paPick(i){var r=PA.list[i],inp=PA.inp;if(!r||!inp)return;inp.value=r.n;inp.dataset.code=r.c;inp.classList.add('ok');paHide();}
+document.addEventListener('focusin',function(e){var t=e.target;if(t&&t.classList&&t.classList.contains('pacc'))paShow(t);});
+document.addEventListener('input',function(e){var t=e.target;if(t&&t.classList&&t.classList.contains('pacc')){t.dataset.code='';t.classList.remove('ok');paShow(t);}});
+document.addEventListener('focusout',function(e){var t=e.target;if(t&&t.classList&&t.classList.contains('pacc'))setTimeout(function(){if(document.activeElement!==PA.inp)paHide();},150);});
+document.addEventListener('keydown',function(e){var t=e.target;if(!(t&&t.classList&&t.classList.contains('pacc'))||!PA.box||PA.box.hidden)return;var n=PA.list.length;
+  if(e.key==='ArrowDown'&&n){e.preventDefault();e.stopPropagation();PA.i=(PA.i+1)%n;}else if(e.key==='ArrowUp'&&n){e.preventDefault();e.stopPropagation();PA.i=(PA.i-1+n)%n;}
+  else if(e.key==='Enter'&&PA.i>=0){e.preventDefault();e.stopImmediatePropagation();paPick(PA.i);return;}else if(e.key==='Escape'){e.stopPropagation();paHide();return;}else return;
+  [].forEach.call(PA.box.querySelectorAll('[data-i]'),function(d,k){d.classList.toggle('on',k===PA.i);if(k===PA.i)d.scrollIntoView({block:'nearest'});});},true);
+function paRepos(){if(PA.box&&!PA.box.hidden&&PA.inp)paShow(PA.inp);}
+window.addEventListener('scroll',paRepos,{passive:true});window.addEventListener('resize',paRepos);
+if(window.visualViewport){visualViewport.addEventListener('resize',paRepos);visualViewport.addEventListener('scroll',paRepos);}
+// قيمة الطرف للحفظ: {party, party_acc} — نص مكتوب من غير اختيار ⇒ «اختار الطرف من القائمة»
+function paVal(el){var t=el?el.value.trim():'';if(!paReady()||!el)return{party:t};var c=el.dataset.code||'';
+  if(t&&!c&&el.dataset.orig!==undefined&&t===el.dataset.orig)return{party:t};   // نص قديم (قبل القايمة) ما اتغيرش ⇒ يفضل زي ما هو من غير كود
+  if(t&&!c)return{err:'اختار الطرف من القائمة (اكتب جزء من الاسم أو الرقم واختار)'};return{party:c?(PA.map[c]||t):'',party_acc:c};}
 function anyF(k){return !!(S.d&&(S.d.rows||[]).some(function(r){return r[k]!=null&&r[k]!=='';}));}
 function canEdit(r){
   if(!r||!r.id)return{ok:false,why:'الحركة دي متسجلة من البرنامج (الحسابات العامة) — عرض فقط من صفحة العهدة.'};
@@ -968,11 +1019,12 @@ function saveNew(){
   var er=$('nErr');
   if(!fixDate($('nDate'))){er.textContent='اكتب التاريخ بصيغة dd/mm/yyyy (يكفي اليوم والشهر وتُكمَّل السنة)';return;}
   var p={date:$('nDate').value,'in':$('nIn').value.trim(),out:$('nOut').value.trim(),cur:$('nCur').value,desc:$('nDesc').value.trim(),party:see()?$('nParty').value.trim():''};
+  if(see()){var pv=paVal($('nParty'));if(pv.err){er.textContent=pv.err;$('nParty').focus();return;}p.party=pv.party;if('party_acc' in pv)p.party_acc=pv.party_acc;}   // (469)
   var ae=amtErr(p['in'],p.out);if(ae){er.textContent=ae;return;}
   if(!(parseFloat(p['in'])>0)&&!(parseFloat(p.out)>0)){er.textContent='اكتب مبلغ الوارد أو المنصرف';return;}
   if(!p.desc&&!noDescAsk){noDescAsk=1;er.textContent='⚠️ البيان فارغ — اكتب بياناً، أو اضغط «تسجيل» مرة ثانية للحفظ بلا بيان';$('nDesc').focus();return;}
   $('nAdd').disabled=true;er.textContent='';
-  rpc('cd_save',{p_acc:S.acc,p:p}).then(function(){$('nAdd').disabled=false;noDescAsk=0;['nIn','nOut','nDesc','nParty'].forEach(function(x){$(x).value='';});amtLock();toast('✅ سُجّلت الحركة — بانتظار المحاسب');load();$('nIn').focus();},
+  rpc('cd_save',{p_acc:S.acc,p:p}).then(function(){$('nAdd').disabled=false;noDescAsk=0;['nIn','nOut','nDesc','nParty'].forEach(function(x){$(x).value='';});$('nParty').dataset.code='';$('nParty').classList.remove('ok');amtLock();toast('✅ سُجّلت الحركة — بانتظار المحاسب');load();$('nIn').focus();},
     function(e){$('nAdd').disabled=false;if(e.status===401){S.tok='';show(false);return;}er.textContent=e.message;});
 }
 
@@ -985,17 +1037,19 @@ function editDlg(r0){
    '<div><label for="eC">العملة</label><select id="eC">'+Object.keys(CUR).map(function(c){return '<option value="'+c+'"'+(c===r.cur?' selected':'')+'>'+CUR[c]+'</option>';}).join('')+'</select></div>'+
    '<div><label for="eI">وارد</label><input id="eI" class="num" inputmode="decimal" value="'+(+r['in']?esc(r['in']):'')+'"></div><div><label for="eO">منصرف</label><input id="eO" class="num" inputmode="decimal" value="'+(+r.out?esc(r.out):'')+'"></div>'+
    '<div class="w2"><label for="eDs">البيان</label><input id="eDs" value="'+esc(r.desc)+'"></div>'+
-   (pt?'<div class="w2"><label for="eP">الطرف الآخر (اختياري)</label><input id="eP" value="'+esc(r.st==='done'?'':r.party)+'"></div>':'')+'</div>'+
+   (pt?'<div class="w2"><label for="eP">الطرف الآخر (اختياري)</label><input id="eP" autocomplete="off" data-code="'+esc(X(r0).pa||'')+'"'+(!X(r0).pa&&r.st!=='done'&&r.party?' data-orig="'+esc(r.party)+'"':'')+' value="'+esc(X(r0).pa&&PA.map[X(r0).pa]?PA.map[X(r0).pa]:r.st==='done'?'':r.party)+'"></div>':'')+'</div>'+
    (posted?'<div class="note">ℹ️ الحركة دي ليها قيد'+(r.entry?' (<span dir="ltr">'+esc(r.entry)+'</span>)':'')+'. التعديل هيروح للمحاسب في «تعديل بعد الدخول»، والقيد ما يتغيرش غير بعد الاعتماد. لو اترفض هتظهر علامة «تعديل غير معتمد» والقيد القديم يفضل.</div>':'<div class="note">الحركة لسه بانتظار المحاسب: التعديل بيتحفظ فوراً.</div>')+
    (+deskPg().ed&&!deskPg().bx?'<div class="hint">مدة التعديل المسموحة: '+esc(edl(+deskPg().ed))+' من التسجيل (من إعدادات البرنامج).</div>':'')+
    '<div class="err" id="eErr" role="alert"></div><div><button type="button" class="btn b1" id="eSave">💾 حفظ التعديل</button></div>');
   $('eD').addEventListener('blur',function(){fixDate(this);});
+  if(pt){paField();paLoad();}   // (469)
   $('eSave').onclick=function(){
     var er=$('eErr');if(!fixDate($('eD'))){er.textContent='اكتب التاريخ بصيغة dd/mm/yyyy';return;}
     var p={id:r.id,date:$('eD').value,'in':$('eI').value.trim(),out:$('eO').value.trim(),cur:$('eC').value,desc:$('eDs').value.trim(),party:pt?$('eP').value.trim():''};
+    if(pt){var pv=paVal($('eP'));if(pv.err){er.textContent=pv.err;$('eP').focus();return;}p.party=pv.party;if('party_acc' in pv)p.party_acc=pv.party_acc;}   // (469)
     var ae=amtErr(p['in'],p.out);if(ae){er.textContent=ae;return;}
     if(!(parseFloat(p['in'])>0)&&!(parseFloat(p.out)>0)){er.textContent='اكتب مبلغ الوارد أو المنصرف';return;}
-    if(p.date===r.date&&(+p['in']||0)===(+r['in']||0)&&(+p.out||0)===(+r.out||0)&&p.cur===r.cur&&p.desc===(r.desc||'')&&(!pt||r.st==='done'||p.party===(r.party||''))){toast('مفيش تغيير');return;}
+    if(p.date===r.date&&(+p['in']||0)===(+r['in']||0)&&(+p.out||0)===(+r.out||0)&&p.cur===r.cur&&p.desc===(r.desc||'')&&(!pt||r.st==='done'||p.party===(r.party||''))&&(!('party_acc' in p)||p.party_acc===(X(r0).pa||''))){toast('مفيش تغيير');return;}
     var b=this;b.disabled=true;er.textContent='';
     rpc('cd_save',{p_acc:S.acc,p:p}).then(function(x){closeDlg();toast(x&&x.redo?'✅ اتبعت للمحاسب «تعديل بعد الدخول» — القيد ما يتغيرش قبل الاعتماد':'✅ حُفظ التعديل',3600);load();},
       function(e){b.disabled=false;if(e.status===401){S.tok='';show(false);return;}er.textContent=e.message;});
@@ -1234,6 +1288,7 @@ function start(){
   },function(e){if(e.status===401||e.status===403){S.tok='';show(false);}else{show(false);$('lgErr').textContent='تعذّر التحميل: '+e.message;}});
 }
 function pickDesk(a){S.acc=a;LS('cd_acc',a);$('desk').value=a;S.d=null;tCust.sel=null;
+  var np=$('nParty');if(np){np.value='';np.dataset.code='';np.classList.remove('ok');}PA.rows=null;PA.map={};PA.acc='';PA.list=[];PA.busy=false;paHide();paField();   // (469) الطرف بتاع العهدة التانية ما يتنقلش
   var d=S.desks.filter(function(x){return x.acc===a;})[0];if(d&&!$('nCur').dataset.set&&d.cur)$('nCur').value=d.cur;
   $('nPartyBox').hidden=!(d&&d.see);$('frm').className='frm'+(d&&d.see?' pt':'');
   $('tw-cust').querySelector('tbody').innerHTML='<tr><td style="padding:18px;color:var(--mut)">⏳ جاري التحميل…</td></tr>';
@@ -1249,7 +1304,7 @@ function load(){
   var done=function(){loading=false;if(reload)load();else drawCust();};
   var take=function(d){
     (d&&d.rows||[]).forEach(function(r){r._d=dparse(r.date);r.cur=r.cur||d.cur;});S.d=d;
-    $('nPartyBox').hidden=!d.see;$('frm').className='frm'+(d.see?' pt':'');if(!$('nCur').dataset.set&&d.cur)$('nCur').value=d.cur;};
+    $('nPartyBox').hidden=!d.see;$('frm').className='frm'+(d.see?' pt':'');if(!$('nCur').dataset.set&&d.cur)$('nCur').value=d.cur;if(d.see)paLoad();else paField();};
   var fail=function(e){loading=false;if(e.status===401){S.tok='';show(false);}else toast('تعذّر التحميل: '+e.message,4000);};
   if(!useR){rpc('cd_rows',{p_acc:acc}).then(function(d){if(acc===S.acc)take(d);done();},fail);return;}
   if(!(S.d&&S.d._rr))drawCust();
@@ -1455,7 +1510,7 @@ $('logout').onclick=function(){
   var k=LS('cd_dev');if(k)rpc('app_dev_revoke',{p_key:k},null).then(function(){},function(){});LS('cd_dev',null);
   /* (V4.738) خروج كامل من الجهاز: مفتاح «تذكّر الجهاز» بتاع البرنامج الرئيسي (نفس النطاق) يتلغى من الخادم ويتمسح — إلا لو localStorage.v738_off_cdlogout='1' */
   if(LS('v738_off_cdlogout')!=='1'){var mk=LS('mfDevKey');if(mk){rpc('app_dev_revoke',{p_key:mk},null).then(function(){},function(){});LS('mfDevKey',null);}toast('تم الخروج من صفحة العهدة ومن البرنامج على الجهاز ده');}
-  try{sessionStorage.removeItem('cd_tok');}catch(e){}S.tok='';S.d=null;S.acc='';S.desks=[];PREF={t:{}};show(false);};
+  try{sessionStorage.removeItem('cd_tok');}catch(e){}paClear();PA.rows=null;PA.map={};PA.acc='';S.tok='';S.d=null;S.acc='';S.desks=[];PREF={t:{}};show(false);};
 
 resume().then(function(ok){if(ok)start();else show(false);});
 })();
