@@ -420,7 +420,7 @@ tbody tr.hasatt.sel td:first-child{box-shadow:inset -4px 0 0 var(--sel-bar),inse
     <div class="pw"><input id="lgP" name="password" type="password" autocomplete="current-password" dir="ltr" class="lgi">
       <button type="button" id="lgEye" class="eye" aria-label="إظهار كلمة المرور" aria-pressed="false" title="إظهار / إخفاء">👁</button></div>
     <label class="rem"><input type="checkbox" id="lgRem" checked> تذكّرني على الجهاز ده</label>
-    <div class="lgh">الجهاز بيفضل متسجل بمفتاح الجهاز؛ كلمة المرور نفسها <b>ما بتتحفظش</b> في الصفحة.</div>
+    <div class="lgh">الجهاز بيفضل متسجل (الريفريش ما بيخرجكش)؛ كلمة المرور بيحفظها المتصفح نفسه لو وافقت، والصفحة ما بتخزنهاش.</div>
     <div class="err" id="lgErr" role="alert"></div>
     <button type="submit" class="btn b1 lgb" id="lgBtn">دخول</button>
   </form>
@@ -519,16 +519,39 @@ function pub(){
   var p=fn&&FN_RX.test(fn)?Promise.resolve(fn):fetch(EXEC+'?appcfg=1',{redirect:'follow'}).then(function(r){return r.json();}).then(function(j){if(!j||!j.ok||!FN_RX.test(j.app))throw new Error('cfg');LS('app_fn',j.app);return j.app;});
   return p.then(function(f){return fetch(f+'?pub=1').then(function(r){return r.json();});}).then(function(j){if(!j||!j.url||!j.anon)throw new Error('pub');S.pub=j;return j;});
 }
-function rpc(fn,body,tok){
+function rpc(fn,body,tok,re){
+  /* (V4.835) رمز انتهى (401) أثناء الشغل ⇒ تجديد صامت بمفتاح الجهاز وإعادة نفس الطلب مرة واحدة بدل ما يرجع لشاشة الدخول */
+  if(tok===undefined&&!re&&keepOn())return rpc0(fn,body,tok).catch(function(e){if(e.status!==401||!S.tok)throw e;return reauth().then(function(ok){if(!ok)throw e;return rpc0(fn,body);});});
+  return rpc0(fn,body,tok);
+}
+var REAUTH=null;
+function reauth(){if(REAUTH)return REAUTH;tokClear();var u0=S.user;
+  REAUTH=devResume().then(function(ok){if(ok&&u0&&S.user&&String(S.user)!==String(u0)){S.tok='';tokClear();return false;}return ok;}).then(function(ok){REAUTH=null;return ok;},function(){REAUTH=null;return false;});return REAUTH;}
+function rpc0(fn,body,tok){
   return pub().then(function(P){return fetch(P.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:P.anon,Authorization:'Bearer '+(tok===null?P.anon:(tok||S.tok)),'Content-Type':'application/json'},body:JSON.stringify(body||{})});})
     .then(function(r){return r.text().then(function(t){var j=null;try{j=JSON.parse(t);}catch(e){}if(!r.ok){var er=new Error((j&&j.message)||('خطأ '+r.status));er.status=r.status;er.code=(j&&j.code)||'';throw er;}return j;});});
 }
 function sha(s){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2);}).join('');});}
-function adopt(j){S.tok=j.token;S.exp=+j.expiresAt||0;S.user=j.username;try{sessionStorage.setItem('cd_tok',JSON.stringify({t:S.tok,e:S.exp,u:S.user}));}catch(e){}}
+/* (V4.835) جلسة طويلة زي البرنامج: الرمز بيتحفظ كمان في localStorage (الريفريش وفتح تبويب جديد ما بيخرجوش) ·
+   لو الرمز قرب يخلص ⇒ app_renew · ولو مافيش ⇒ مفتاح جهاز الصفحة cd_dev ثم مفتاح جهاز البرنامج mfDevKey (قراءة بس، ما بيتمسحش من هنا)
+   إيقاف: localStorage.v835_off_cdkeep='1' ⇒ السلوك القديم (sessionStorage + cd_dev بس) */
+function keepOn(){return LS('v835_off_cdkeep')!=='1';}
+function adopt(j){S.tok=j.token;S.exp=+j.expiresAt||0;S.user=j.username;var v=JSON.stringify({t:S.tok,e:S.exp,u:S.user});try{sessionStorage.setItem('cd_tok',v);}catch(e){}if(keepOn())try{localStorage.setItem('cd_tok',v);}catch(e){}}
+function tokClear(){try{sessionStorage.removeItem('cd_tok');}catch(e){}try{localStorage.removeItem('cd_tok');}catch(e){}}
 function resume(){
-  try{var c=JSON.parse(sessionStorage.getItem('cd_tok')||'null');if(c&&c.t&&c.e-Date.now()>600000){S.tok=c.t;S.exp=c.e;S.user=c.u;return Promise.resolve(true);}}catch(e){}
-  var k=LS('cd_dev');if(!k)return Promise.resolve(false);
-  return rpc('app_dev_resume',{p_key:k},null).then(function(j){if(j&&j.success&&j.token){adopt(j);return true;}if(j&&j.error&&j.error!=='fallback')LS('cd_dev',null);return false;},function(){return false;});
+  var c=null;try{c=JSON.parse(sessionStorage.getItem('cd_tok')||'null');}catch(e){}
+  if(!(c&&c.t&&c.e-Date.now()>60000)&&keepOn())try{c=JSON.parse(localStorage.getItem('cd_tok')||'null');}catch(e){c=null;}
+  if(c&&c.t&&c.e-Date.now()>600000){S.tok=c.t;S.exp=c.e;S.user=c.u;return Promise.resolve(true);}
+  if(keepOn()&&c&&c.t&&c.e-Date.now()>60000){S.tok=c.t;S.exp=c.e;S.user=c.u;
+    return rpc0('app_renew',{}).then(function(j){if(j&&j.success&&j.token){adopt({token:j.token,expiresAt:j.expiresAt,username:c.u});return true;}return devResume();},function(){return devResume();});}
+  return devResume();
+}
+function devResume(){
+  var dev=function(k,own){
+    if(!k)return Promise.resolve(false);
+    return rpc('app_dev_resume',{p_key:k},null).then(function(j){if(j&&j.success&&j.token){adopt(j);return true;}if(own&&j&&j.error&&j.error!=='fallback')LS('cd_dev',null);return false;},function(){return false;});
+  };
+  return dev(LS('cd_dev'),true).then(function(ok){return ok||!keepOn()?ok:dev(LS('mfDevKey'),false);});
 }
 function renewMaybe(){if(S.tok&&S.exp-Date.now()<3600000)rpc('app_renew',{}).then(function(j){if(j&&j.success&&j.token)adopt({token:j.token,expiresAt:j.expiresAt,username:S.user});},function(){});}
 function show(inApp){$('login').hidden=inApp;$('topbar').hidden=!inApp;$('main').hidden=!inApp;
@@ -1440,7 +1463,7 @@ function start(){
   loadPref();
   return rpc('cd_my',{}).then(function(j){
     S.desks=(j&&j.desks)||[];
-    if(!S.desks.length){show(false);$('lgErr').textContent='لا توجد عهدة مخصصة لهذا المستخدم — راجع المدير';S.tok='';try{sessionStorage.removeItem('cd_tok');}catch(e){}return;}
+    if(!S.desks.length){show(false);$('lgErr').textContent='لا توجد عهدة مخصصة لهذا المستخدم — راجع المدير';S.tok='';tokClear();return;}
     show(true);$('who').textContent=S.user;
     $('desk').innerHTML=S.desks.map(function(d){return '<option value="'+esc(d.acc)+'">'+esc(d.name)+'</option>';}).join('');$('desk').hidden=S.desks.length<2;
     if(!$('nDate').value)$('nDate').value=dstr(today());
@@ -1663,7 +1686,10 @@ $('lgForm').onsubmit=function(e){e.preventDefault();if(lgBusy)return;
   lgBusy=true;btn.disabled=true;btn.innerHTML='<span class="spin" aria-hidden="true"></span> جاري تسجيل الدخول…';
   sha(pw).then(function(h){return rpc('app_login',{p_user:u,p_hash:h},null);}).then(function(j){
     if(!j||!j.success||!j.token){done();er.textContent='بيانات الدخول غير صحيحة (أو يلزم تغيير كلمة المرور من البرنامج)';$('lgP').select();$('lgP').focus();return;}
-    adopt(j);$('lgP').value='';$('lgP').type='password';$('lgEye').textContent='👁';$('lgEye').setAttribute('aria-pressed','false');
+    adopt(j);
+    /* (V4.835) نطلب من المتصفح يحفظ اسم المستخدم وكلمة المرور (مدير كلمات المرور بتاع المتصفح نفسه — الصفحة ما بتخزنهاش) */
+    if($('lgRem').checked&&keepOn()&&window.PasswordCredential&&navigator.credentials)try{navigator.credentials.store(new PasswordCredential({id:u,password:pw,name:u})).catch(function(){});}catch(eC){}
+    $('lgP').value='';$('lgP').type='password';$('lgEye').textContent='👁';$('lgEye').setAttribute('aria-pressed','false');
     // «تذكّرني» = مفتاح الجهاز (app_dev_issue) بس — كلمة المرور ما بتتخزنش أبداً
     if($('lgRem').checked){LS('cd_rem','1');LS('cd_user',u);rpc('app_dev_issue',{}).then(function(k){if(k&&k.key)LS('cd_dev',k.key);},function(){});}
     else{LS('cd_rem','0');LS('cd_user',null);var ok=LS('cd_dev');if(ok){rpc('app_dev_revoke',{p_key:ok},null).then(function(){},function(){});LS('cd_dev',null);}}
@@ -1673,9 +1699,11 @@ $('logout').onclick=function(){
   var k=LS('cd_dev');if(k)rpc('app_dev_revoke',{p_key:k},null).then(function(){},function(){});LS('cd_dev',null);
   /* (V4.738) خروج كامل من الجهاز: مفتاح «تذكّر الجهاز» بتاع البرنامج الرئيسي (نفس النطاق) يتلغى من الخادم ويتمسح — إلا لو localStorage.v738_off_cdlogout='1' */
   if(LS('v738_off_cdlogout')!=='1'){var mk=LS('mfDevKey');if(mk){rpc('app_dev_revoke',{p_key:mk},null).then(function(){},function(){});LS('mfDevKey',null);}toast('تم الخروج من صفحة العهدة ومن البرنامج على الجهاز ده');}
-  try{sessionStorage.removeItem('cd_tok');}catch(e){}paClear();PA.rows=null;PA.map={};PA.acc='';S.tok='';S.d=null;S.acc='';S.desks=[];PREF={t:{}};fsApply();show(false);};
+  tokClear();paClear();PA.rows=null;PA.map={};PA.acc='';S.tok='';S.d=null;S.acc='';S.desks=[];PREF={t:{}};fsApply();show(false);};
 
 resume().then(function(ok){if(ok)start();else show(false);});
+/* (V4.835) الصفحة مفتوحة فترة طويلة ⇒ تجديد الرمز قبل ما يخلص (كل 10 دقايق + لما ترجع للتبويب) */
+if(keepOn()){setInterval(function(){if(!document.hidden)renewMaybe();},600000);document.addEventListener('visibilitychange',function(){if(!document.hidden)renewMaybe();});}
 })();
 </script>
 </body>
