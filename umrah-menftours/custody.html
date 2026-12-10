@@ -428,7 +428,7 @@ tbody tr.hasatt.sel td:first-child{box-shadow:inset -4px 0 0 var(--sel-bar),inse
 
 <div class="top" id="topbar" hidden><h1>🧰 العهدة</h1>
   <select id="desk" aria-label="العهدة"></select>
-  <span class="sp"></span><button type="button" class="onb" id="onBtn" hidden aria-haspopup="true" aria-expanded="false" title="المتصلين دلوقتي">👥<span class="bdg" id="onCnt">0</span></button><span class="who" id="who"></span>
+  <span class="sp"></span><button type="button" class="onb" id="onBtn" hidden aria-haspopup="true" aria-expanded="false" title="اللي فاتحين صفحة العهدة دلوقتي">👥<span class="bdg" id="onCnt">0</span></button><span class="who" id="who"></span>
   <span class="fsg" role="group" aria-label="حجم الخط"><button type="button" id="fsDn" title="تصغير الخط" aria-label="تصغير الخط">A−</button><button type="button" class="fv" id="fsVal" title="رجوع لحجم الخط الافتراضي" aria-label="رجوع لحجم الخط الافتراضي (الحالي 13)">13</button><button type="button" id="fsUp" title="تكبير الخط" aria-label="تكبير الخط">A+</button></span>
   <button class="btn b2" type="button" id="colsBtn" title="الأعمدة" aria-label="الأعمدة">⚙</button><button class="btn b2" type="button" id="refresh" title="تحديث" aria-label="تحديث">🔄</button><button class="btn b2" type="button" id="logout" title="خروج" aria-label="خروج">🚪</button>
 </div>
@@ -1254,17 +1254,27 @@ var ONL={ver:'',users:[],at:0,busy:false};
 function onlOn(){return !!deskPg().onl&&LS('v749_off_cdonl')!=='1';}
 function agoTxt(m){m=+m||0;return m<1?'دلوقتي':m===1?'من دقيقة':m===2?'من دقيقتين':m<=10?'من '+m+' دقايق':'من '+m+' دقيقة';}
 function onInit(){var on=onlOn();$('onBtn').hidden=!on;if(!on){closeOnl();return;}if(Date.now()-ONL.at>110000)loadOnl();}
-function loadOnl(){if(ONL.busy||!S.acc)return;ONL.busy=true;var acc=S.acc;
-  rpc('cd_online',{p_acc:acc,p_ver:ONL.ver||null}).then(function(d){ONL.busy=false;ONL.at=Date.now();if(acc!==S.acc)return;
-    if(d&&d.off){$('onBtn').hidden=true;return;}if(d&&!d.same){ONL.ver=d.ver;ONL.users=d.users||[];}drawOnl();},function(){ONL.busy=false;});}
+/* (V4.833 · 581) طلب المالك: «المتصلين» = اللي فاتحين صفحة العهدة دي دلوقتي (نبضة كل دقيقتين — cd_online2)، مش كل اللي فاتحين البرنامج.
+   الدالة مش موجودة (404) ⇒ cd_online القديمة. إيقاف: localStorage.v833_off_cdhere='1' */
+function onlPg(){return LS('v833_off_cdhere')!=='1'&&!ONL.old;}
+function loadOnl(){if(ONL.busy||!S.acc)return;ONL.busy=true;var acc=S.acc,pg=onlPg();
+  if(pg&&ONL.acc&&ONL.acc!==acc)onlBye(ONL.acc);
+  var q=pg?rpc('cd_online2',{p_acc:acc,p_ver:ONL.ver||null,p_bye:false}):rpc('cd_online',{p_acc:acc,p_ver:ONL.ver||null});
+  q.then(function(d){ONL.busy=false;ONL.at=Date.now();if(pg)ONL.acc=acc;if(acc!==S.acc)return;
+    if(d&&d.off){$('onBtn').hidden=true;return;}ONL.pg=!!(d&&d.pg);if(d&&!d.same){ONL.ver=d.ver;ONL.users=d.users||[];}drawOnl();},
+    function(e){ONL.busy=false;if(pg&&e&&(e.status===404||e.code==='PGRST202')){ONL.old=true;ONL.ver='';loadOnl();}});}
+function onlBye(acc){if(!S.tok||!acc)return;try{pub().then(function(P){fetch(P.url+'/rest/v1/rpc/cd_online2',{method:'POST',keepalive:true,
+  headers:{apikey:P.anon,Authorization:'Bearer '+S.tok,'Content-Type':'application/json'},body:JSON.stringify({p_acc:acc,p_ver:null,p_bye:true})}).catch(function(){});});}catch(e){}}
+window.addEventListener('pagehide',function(){if(onlPg()&&ONL.acc&&onlOn())onlBye(ONL.acc);});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&S.tok&&S.acc&&onlOn()&&Date.now()-ONL.at>60000)loadOnl();});
 function onlList(){var me=S.user,L=ONL.users.filter(function(u){return u.u!==me;});return [{u:me,name:me+' (انت)',m:0,dk:true}].concat(L);}
 function drawOnl(){var L=onlList();$('onCnt').textContent=L.length;var o=$('onl');if(o.hidden)return;
-  o.innerHTML='<h4>المتصلين دلوقتي · '+L.length+'</h4>'+L.map(function(u){return '<div class="onu" role="menuitem"><span class="av">'+esc(String(u.name||u.u).charAt(0))+'<i class="dot"></i></span><div><b>'+esc(u.name||u.u)+'</b><small>مسؤول العهدة</small></div><span class="ago">'+agoTxt(u.m)+'</span></div>';}).join('');}
+  o.innerHTML='<h4>'+(ONL.pg?'فاتحين صفحة العهدة دلوقتي':'المتصلين دلوقتي')+' · '+L.length+'</h4>'+L.map(function(u){return '<div class="onu" role="menuitem"><span class="av">'+esc(String(u.name||u.u).charAt(0))+'<i class="dot"></i></span><div><b>'+esc(u.name||u.u)+'</b><small>مسؤول العهدة</small></div><span class="ago">'+agoTxt(u.m)+'</span></div>';}).join('');}
 function closeOnl(){$('onl').hidden=true;$('onBtn').setAttribute('aria-expanded','false');}
 $('onBtn').onclick=function(e){e.stopPropagation();var o=$('onl');if(!o.hidden){closeOnl();return;}o.hidden=false;drawOnl();loadOnl();
   var r=this.getBoundingClientRect();o.style.top=(r.bottom+8)+'px';o.style.left=Math.max(8,Math.min(window.innerWidth-o.offsetWidth-8,r.left+r.width/2-o.offsetWidth/2))+'px';this.setAttribute('aria-expanded','true');};
 document.addEventListener('mousedown',function(e){var o=$('onl');if(!o.hidden&&!o.contains(e.target)&&!e.target.closest('#onBtn'))closeOnl();});
-setInterval(function(){if(S.tok&&S.acc&&!document.hidden&&onlOn())loadOnl();},120000);
+setInterval(function(){if(S.tok&&S.acc&&onlOn()&&(!document.hidden||(onlPg()&&ONL.pg!==false)))loadOnl();},120000);   // (V4.833) الصفحة مفتوحة في الخلفية = لسه فاتحها
 
 // ═══════════════ (464) كشف مورد / كشف عميل = نفس «📄 كشف حساب فندقي» في البرنامج (hbn statement ⇒ hbx_statement) — عرض فقط ═══════════════
 /* الكشف بيتجاب كامل مرة (cd_stmt — {same} بالـ ver)، والفترة بتتشق محلياً زي hbnStView_. نفس الأعمدة (HST_COLS_) والكروت والأقسام وشرايح الفترة.
