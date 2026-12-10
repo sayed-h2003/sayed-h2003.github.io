@@ -164,7 +164,7 @@ textarea { min-height: 50px; resize: vertical }
 <div class="top" id="topbar">
   <h1 id="ttl">استوديو كشوف حساب العملاء</h1><span class="badge" id="bdg">معاينة · بيانات تجريبية</span>
   <p id="intro">ابدأ بقالب، وبعدين ظبّط أجزاء الكشف وترتيبها وأعمدة كل جدول وعرضها والعملات. احفظ النتيجة كقالب باسم، وتقدر تخلّيه القالب الافتراضي لأي حساب.</p>
-  <div class="seg" id="xbar" hidden><button type="button" class="btn" data-x="png">🖼️ تنزيل صورة 4K</button><button type="button" class="btn" data-x="pdf">📄 PDF</button><button type="button" class="btn" data-x="print">🖨️ طباعة</button><button type="button" class="btn ghost" data-x="close">✕ إغلاق</button></div>
+  <div class="seg" id="xbar" hidden><button type="button" class="btn" data-x="png" title="تنزيل الصورة بجودة 4K ونسخها للحافظة للصق في واتساب">🖼️ صورة 4K (تنزيل + نسخ)</button><button type="button" class="btn" data-x="pdf">📄 PDF</button><button type="button" class="btn" data-x="print">🖨️ طباعة</button><button type="button" class="btn ghost" data-x="close">✕ إغلاق</button></div>
 </div>
 <div class="app">
   <aside class="panel" id="panel"></aside>
@@ -581,7 +581,13 @@ textarea { min-height: 50px; resize: vertical }
     if (k === 'close') { if (H) H.close(); return; }
     if (O.look === 'classic' && H) { H.printCurrent(O.scope, O.scope === 'trip' && BYC[O.trip] ? BYC[O.trip].key : null, k === 'png' ? 'image' : k === 'pdf' ? 'pdf' : undefined); if (auto) H.close(); return; }
     if (k === 'png') { busy(true, '⏳ جاري تجهيز صورة 4K…');
-      capture(Math.min(3840 / $('doc').offsetWidth, 5)).then(function (cv) { cv.toBlob(function (bl) { dl(bl, fname('png')); if (H) H.toast('✅ اتنزلت الصورة (' + cv.width + '×' + cv.height + ')'); fin(); }, 'image/png'); }, function (e) { busy(false); if (H) H.toast('❌ ' + e.message); }); return; }
+      // (V4.833) نسخ نفس صورة الـ4K للحافظة: الطلب بيتسجّل لحظة الضغط (وعد بالصورة) عشان المتصفح يسمح، والتنزيل زي ما هو. إيقاف: localStorage.v833_off_stclip='1'
+      var clipOn = true; try { clipOn = localStorage.getItem('v833_off_stclip') !== '1'; } catch (eL) {}
+      var cRes = null, cP = new Promise(function (r) { cRes = r; }), cSt = clipOn ? 'wait' : 'off';
+      if (clipOn) { try { if (navigator.clipboard && window.ClipboardItem) navigator.clipboard.write([new ClipboardItem({ 'image/png': cP })]).then(function () { cSt = 'ok'; }, function () { cSt = 'no'; }); else cSt = 'no'; } catch (eC) { cSt = 'no'; } }
+      var cMsg = function (dims) { return cSt === 'ok' ? '✅ الصورة 4K (' + dims + ') اتنسخت للحافظة واتنزلت — الصقها في واتساب بـ Ctrl+V' : cSt === 'off' ? '✅ اتنزلت الصورة (' + dims + ')' : '✅ اتنزلت الصورة (' + dims + ') — المتصفح ما سمحش بالنسخ للحافظة'; };
+      capture(Math.min(3840 / $('doc').offsetWidth, 5)).then(function (cv) { cv.toBlob(function (bl) { try { cRes(bl); } catch (eR) {} dl(bl, fname('png')); var dims = cv.width + '×' + cv.height, t0 = Date.now();
+        (function wait() { if (cSt === 'wait' && Date.now() - t0 < 4000) return setTimeout(wait, 150); if (H) H.toast(cMsg(dims)); fin(); })(); }, 'image/png'); }, function (e) { try { cRes(new Blob([], { type: 'image/png' })); } catch (eR) {} busy(false); if (H) H.toast('❌ ' + e.message); }); return; }
     if (k === 'pdf') { if (!window.jspdf) { if (H) H.toast('❌ مكتبة PDF لم تُحمَّل'); return; } busy(true, '⏳ جاري تجهيز PDF…');
       var doc0 = $('doc'), ft0 = doc0 && doc0.querySelector('.ft'); if (ft0) ft0.style.display = 'none';
       var mh0 = doc0.style.minHeight; doc0.style.minHeight = '0';
