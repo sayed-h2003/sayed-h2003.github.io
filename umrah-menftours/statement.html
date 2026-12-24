@@ -164,7 +164,7 @@ textarea { min-height: 50px; resize: vertical }
 <div class="top" id="topbar">
   <h1 id="ttl">استوديو كشوف حساب العملاء</h1><span class="badge" id="bdg">معاينة · بيانات تجريبية</span>
   <p id="intro">ابدأ بقالب، وبعدين ظبّط أجزاء الكشف وترتيبها وأعمدة كل جدول وعرضها والعملات. احفظ النتيجة كقالب باسم، وتقدر تخلّيه القالب الافتراضي لأي حساب.</p>
-  <div class="seg" id="xbar" hidden><button type="button" class="btn" data-x="png" title="تنزيل الصورة بجودة 4K ونسخها للحافظة للصق في واتساب">🖼️ صورة 4K (تنزيل + نسخ)</button><button type="button" class="btn" data-x="pdf">📄 PDF</button><button type="button" class="btn" data-x="print">🖨️ طباعة</button><button type="button" class="btn ghost" data-x="close">✕ إغلاق</button></div>
+  <div class="seg" id="xbar" hidden><button type="button" class="btn" data-x="png" title="صورة عالية الدقة: نسخ إلى الحافظة أو حفظ أو مشاركة">🖼️ صورة</button><button type="button" class="btn" data-x="pdf">📄 PDF</button><button type="button" class="btn" data-x="print">🖨️ طباعة</button><button type="button" class="btn ghost" data-x="close">✕ إغلاق</button></div>
 </div>
 <div class="app">
   <aside class="panel" id="panel"></aside>
@@ -580,6 +580,13 @@ textarea { min-height: 50px; resize: vertical }
     var fin = function () { busy(false); if (auto && H) setTimeout(function () { H.close(); }, 300); };
     if (k === 'close') { if (H) H.close(); return; }
     if (O.look === 'classic' && H) { H.printCurrent(O.scope, O.scope === 'trip' && BYC[O.trip] ? BYC[O.trip].key : null, k === 'png' ? 'image' : k === 'pdf' ? 'pdf' : undefined); if (auto) H.close(); return; }
+    // (V4.950) نافذة البرنامج نفسها بعد تجهيز الصورة: نسخ إلى الحافظة / حفظ / مشاركة — بدل التنزيل التلقائي. إيقاف: localStorage.v949_off_accimgask='1'
+    var PW = null; try { PW = (H && window.parent !== window && typeof window.parent._imageActionSheet_ === 'function' && localStorage.getItem('v949_off_accimgask') !== '1') ? window.parent : null; } catch (eP) { PW = null; }
+    if (k === 'png' && PW) { busy(true, '⏳ جارٍ تجهيز الصورة…');
+      capture(Math.min(3840 / $('doc').offsetWidth, 5)).then(function (cv) { return new Promise(function (ok, no) { cv.toBlob(function (bl) { if (bl) ok([bl, cv.width + '×' + cv.height]); else no(new Error('تعذّر تجهيز الصورة')); }, 'image/png'); }); })
+        .then(function (r) { fin(); PW._imageActionSheet_([new PW.File([r[0]], fname('png'), { type: 'image/png' })], { dims: r[1], seq: true }); })
+        .catch(function (e) { busy(false); if (H) H.toast('❌ ' + ((e && e.message) || e)); });
+      return; }
     if (k === 'png') { busy(true, '⏳ جاري تجهيز صورة 4K…');
       // (V4.833) نسخ نفس صورة الـ4K للحافظة: الطلب بيتسجّل لحظة الضغط (وعد بالصورة) عشان المتصفح يسمح، والتنزيل زي ما هو. إيقاف: localStorage.v833_off_stclip='1'
       var clipOn = true; try { clipOn = localStorage.getItem('v833_off_stclip') !== '1'; } catch (eL) {}
