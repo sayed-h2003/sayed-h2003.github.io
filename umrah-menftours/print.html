@@ -81,7 +81,19 @@ function showDebugError(msg) { document.getElementById('reportContent').innerHTM
 function _perf_(fn, ms, ok, err) {   // (V4.616) القياس بلوحة الأداء: print:page = من Supabase · print:fallback = تحويل لصفحة Apps Script القديمة (مع السبب)
   try { var tok = _ls_('authToken') || ''; if (tok.indexOf('eyJ') !== 0) return; _pub_().then(function (P) { fetch(P.url + '/rest/v1/rpc/perf_put', { method: 'POST', keepalive: true, headers: { apikey: P.anon, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_ver: 'print', p_rows: [{ fn: fn, src: 'edge', n: 1, ms: ms, max: ms, slow: ms >= 3000 ? 1 : 0, fail: ok ? 0 : 1, err: ok ? '' : String(err || '').slice(0, 250) }] }) }).catch(function () {}); }, function () {}); } catch (e) {}
 }
-function _old_(why) { try { console.warn('🖨️ المسار القديم —', why); } catch (e) {} _perf_('print:fallback', 0, false, why); if (_printToken_) setTimeout(function () { location.replace(EXEC_ + '?page=print&t=' + encodeURIComponent(_printToken_)); }, 250); else showDebugError('هذا الرابط غير صالح.'); }
+/* (V4.989) تعثّر عابر/خطأ من الخادم ⇒ إعادة ثم رسالة بزر إعادة المحاولة بدل صفحة Apps Script. بلا جلسة على هذا المتصفح ⇒ الصفحة القديمة كما كانت (الرابط وحده). الإيقاف: localStorage.v989_off_notice='1' */
+function _msg989_(m, noRetry) {
+  _perf_('print:err989', 0, false, m); var rc = document.getElementById('reportContent'); rc.textContent = '';
+  var b = document.createElement('div'); b.style.cssText = 'text-align:center;padding:60px 20px;font-family:Tahoma,Arial,sans-serif;color:#1e3d59;line-height:2;';
+  var p = document.createElement('div'); p.textContent = /[\u0621-\u064a]{3}/.test(String(m)) && !/مشغول/.test(String(m)) ? String(m) : 'تعذّر تجهيز الإشعار للطباعة حالياً لتأخر استجابة الخادم. يرجى إعادة المحاولة بعد لحظات.'; b.appendChild(p); rc.appendChild(b); if (noRetry) return;
+  var t = document.createElement('button'); t.textContent = 'إعادة المحاولة'; t.style.cssText = 'margin-top:14px;padding:8px 22px;border:0;border-radius:8px;background:#1e3d59;color:#fff;font:700 14px Tahoma,Arial;cursor:pointer;'; t.onclick = function () { location.reload(); }; b.appendChild(t);
+}
+function _off989_() { return _ls_('v989_off_notice') === '1' || _ls_('v989_off_noas') === '1'; }
+// Apps Script مسموح لهذا المستخدم على هذا الجهاز؟ (نفس مفاتيح AS957_ في البرنامج — v957_as_fb بتتكتب من رد القاعدة)
+function _asOk989_() { return _ls_('v957_off_asguard') === '1' || !(_ls_('v957_as_off') === '1' || _ls_('v957_as_fb') === '0'); }
+// «غير مدعوم» على الخادم/صفحة فاضية = مش تعثّر عابر ⇒ إعادة المحاولة مالهاش فايدة
+function _hard989_(e) { return !!(e && e.unsup989) || /GAS_EDGE_UNSUPPORTED|غير مدعوم|^(blank|empty)$/.test(String((e && e.message) || e)); }
+function _old_(why, e) { if (!_off989_() && !/^(no-session|cfg|pub)$|جلسة/.test(String(why))) { var h9 = _hard989_(e || why); if (!h9 || !_asOk989_()) { _msg989_(h9 ? 'تعذّر تجهيز هذا الإشعار للطباعة من الرابط على الخادم الحالي. يرجى طباعته من شاشة الإشعارات داخل البرنامج، أو إبلاغ مدير النظام.' : why, h9); return; } } try { console.warn('🖨️ المسار القديم —', why); } catch (e) {} _perf_('print:fallback', 0, false, why); if (_printToken_) setTimeout(function () { location.replace(EXEC_ + '?page=print&t=' + encodeURIComponent(_printToken_)); }, 250); else showDebugError('هذا الرابط غير صالح.'); }
 function _ls_(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function _pub_() {
   var p = null; try { p = JSON.parse(_ls_('lf_supa_pub') || 'null'); } catch (e) {}
@@ -94,12 +106,13 @@ function _gas_(fn, args, raw) {
   if (tok.indexOf('eyJ') !== 0) return Promise.reject(new Error('no-session'));
   return _pub_().then(function (P) {
     return fetch(P.url + '/functions/v1/gas', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, apikey: P.anon, 'Content-Type': 'application/json' }, body: JSON.stringify(raw ? { fn: fn, args: args, raw: true } : { fn: fn, args: args }) });
-  }).then(function (r) { return r.json(); }).then(function (j) { if (!j || !j.ok) throw new Error((j && j.error) || 'gas'); return j.d; });
+  }).then(function (r) { return r.json().then(null, function () { return null; }).then(function (j) { if (!j || !j.ok) { var e = new Error((j && j.error) || (r.status === 546 ? 'HTTP 546' : 'gas')), m = String((j && j.error) || ''); e.unsup989 = r.status === 546 || !!(j && j.unsupported && !j.transient && !/GAS_EDGE: \w+ \((408|429|5\d\d)\)|57014|PGRST00\d/.test(m)); throw e; } return j.d; }); });
 }
 (function () {
   if (!_printToken_) { showDebugError('هذا الرابط غير صالح أو منتهي الصلاحية. يرجى طلب رابط جديد من النظام.'); return; }
   var t0 = Date.now();
-  _gas_('getBookingPrintPage', [_printToken_]).then(function (d) {
+  var get989 = function (k) { return _gas_('getBookingPrintPage', [_printToken_]).then(null, function (e) { if (k >= 2 || _off989_() || _hard989_(e) || /^(no-session|cfg|pub)$|جلسة/.test(String(e && e.message))) throw e; return new Promise(function (r) { setTimeout(r, 1500 * (k + 1)); }).then(function () { return get989(k + 1); }); }); };
+  get989(0).then(function (d) {
     if (!d || !d.success) { if (d && d.invalid) showDebugError('هذا الرابط غير صالح أو منتهي الصلاحية. يرجى طلب رابط جديد من النظام.'); else _old_((d && d.error) || 'empty'); return; }
     document.title = d.title || document.title;
     var rc = document.getElementById('reportContent'); rc.innerHTML = d.html;
@@ -110,7 +123,7 @@ function _gas_(fn, args, raw) {
     var imgs = Array.prototype.filter.call(document.images, function (im) { return !im.complete; });
     var go = function () { if (!att.length) _printSoon_(700); else _loadPdfJs_(function (ok) { ok ? _expandAllAtt_(att) : _printSoon_(600); }); };
     if (!imgs.length) go(); else { var left = imgs.length, fin = function () { if (--left <= 0) go(); }; imgs.forEach(function (im) { im.onload = fin; im.onerror = fin; }); setTimeout(function () { if (left > 0) { left = 0; go(); } }, 6000); }
-  }, function (e) { _old_((e && e.message) || e); });
+  }, function (e) { _old_((e && e.message) || e, e); });
 })();
 
 function _printSoon_(ms) {
