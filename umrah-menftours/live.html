@@ -77,7 +77,32 @@ tr.det>td{background:#fbfcfe;padding:4px 14px 14px}
   .tm small{display:inline;margin-inline-start:6px}.dt{font-size:12.5px}
   tr.det{display:block}tr.det>td{display:block;overflow:auto;border-radius:0 0 12px 12px;margin:-10px 0 8px;border:1px solid var(--ln);border-top:0}
 }
+/* (V4.990) كروت تفاعلية + مساحة عرض أكبر على الموبايل: الصفحة كلها بتتمرّر، والبحث والأنواع بس ثابتين فوق. الإيقاف: localStorage.v990_off_live='1' */
+button.kpi{color:inherit;text-align:right;font-family:inherit;font-size:inherit;width:100%;min-width:0}
+.nw button.kpi{cursor:pointer;transition:background .12s,border-color .12s}
+.nw button.kpi:hover{background:rgba(255,255,255,.2)}
+.nw button.kpi:focus-visible,.nw .chip:focus-visible,.nw .fbar button:focus-visible{outline:3px solid #fbbf24;outline-offset:2px}
+.nw button.kpi.on,.nw button.kpi.on:hover{background:#fff;color:var(--nv);border-color:#fff}.nw button.kpi.on small{opacity:1;color:#475569}
+.kpi b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fbar{display:none}.nw .fbar.show{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;font-size:13px;color:#475569}
+.fbar button{border:1px solid #cbd5e1;background:#fff;border-radius:9px;padding:6px 12px;font-weight:700;color:var(--red);cursor:pointer}
+.ul button{display:flex;align-items:center;gap:9px;width:100%;border:0;border-bottom:1px solid #eef2f6;background:#fff;padding:10px 6px;font-size:14.5px;font-weight:700;cursor:pointer;text-align:right;color:var(--tx)}
+.ul button.on{background:#edf4ff}.ul .cnt{margin-inline-start:auto}
+@media(max-width:760px){
+  html.nw,.nw body{height:auto}.nw body{display:block;min-height:100%}
+  .nw .wrap{overflow:visible;padding:8px 8px 110px}
+  .nw .top{padding:8px 10px}.nw .top .r1{gap:8px;flex-wrap:nowrap}.nw .top h1{font-size:15px;white-space:nowrap}.nw .top h1 small,.nw #liveAt,.nw #who{display:none}
+  .nw .top .btn.g{padding:7px 10px;font-size:12px;white-space:nowrap}
+  .nw .kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+  .nw .kpi{padding:6px 7px;border-radius:10px;min-height:52px}.nw .kpi small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nw .kpi b{font-size:17px}.nw #kLast{font-size:15px!important}
+  .nw .bar{padding:7px 8px;gap:7px;box-shadow:0 2px 6px rgba(15,23,42,.07)}.nw .bar .sp,.nw .bar label.ck{display:none}
+  .nw .bar input[type=search]{flex:1 1 0;max-width:none;font-size:16px;padding:7px 10px}.nw .bar select{flex:0 1 38%;font-size:14px;padding:7px 8px}
+  .nw .chips{flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.nw .chips::-webkit-scrollbar{display:none}
+  .nw .chip{padding:7px 12px;flex:0 0 auto}
+  .nw #kLast span{display:none}.nw .tbl tr.row{gap:3px 8px;padding:7px 10px}.nw .c-mk{grid-column:auto;align-self:end}.nw .mk{width:38px;height:32px}.nw .c-tag{align-self:center}
+}
 </style>
+<script>try{if(localStorage.getItem('v990_off_live')!=='1')document.documentElement.className='nw';}catch(e){document.documentElement.className='nw';}</script>
 </head>
 <body>
 <div class="top">
@@ -90,27 +115,27 @@ tr.det>td{background:#fbfcfe;padding:4px 14px 14px}
     <button class="btn g" onclick="readAll()">✔ تعليم الكل مقروءاً</button>
   </div>
   <div class="kpis">
-    <div class="kpi"><small>حركات اليوم</small><b id="kToday">—</b></div>
-    <div class="kpi"><small>غير مقروء</small><b id="kUn">—</b></div>
-    <div class="kpi"><small>مستخدمون نشطون اليوم</small><b id="kUsers">—</b></div>
-    <div class="kpi"><small>آخر حركة</small><b id="kLast" style="font-size:17px">—</b></div>
+    <button type="button" class="kpi" id="cToday" aria-pressed="false" onclick="card('today')"><small id="lToday">حركات اليوم</small><b id="kToday">—</b></button>
+    <button type="button" class="kpi" id="cUn" aria-pressed="false" onclick="card('un')"><small>غير مقروء</small><b id="kUn">—</b></button>
+    <button type="button" class="kpi" id="cUsers" aria-pressed="false" onclick="card('users')"><small id="lUsers">نشطون اليوم</small><b id="kUsers">—</b></button>
+    <button type="button" class="kpi" id="cLast" onclick="card('last')"><small>آخر حركة</small><b id="kLast" style="font-size:17px">—</b></button>
   </div>
 </div>
 <div class="bar">
-  <input type="search" id="q" placeholder="🔎 بحث: مستخدم، حركة، رقم قيد، اسم…" oninput="draw()">
-  <select id="fUser" onchange="draw()"><option value="">كل المستخدمين</option></select>
+  <input type="search" id="q" placeholder="🔎 بحث: مستخدم، حركة، رقم قيد، اسم…" oninput="draw('top')">
+  <select id="fUser" aria-label="المستخدم" onchange="draw('top')"><option value="">كل المستخدمين</option></select>
   <div class="chips" id="chips"></div>
   <span class="sp"></span>
-  <label class="ck"><input type="checkbox" id="fUn" onchange="draw()"> غير المقروء فقط</label>
+  <label class="ck"><input type="checkbox" id="fUn" onchange="draw('top')"> غير المقروء فقط</label>
 </div>
-<div class="wrap" id="wrap"><div class="empty">⏳ جاري التحميل…</div></div>
+<div class="wrap"><div class="fbar" id="fbar"><span id="fTx"></span><button type="button" onclick="clearF()">✕ مسح الفلاتر</button></div><div id="wrap"><div class="empty">⏳ جاري التحميل…</div></div></div>
 <script>
 (function(){
 'use strict';
 try{var _v=(location.search.match(/[?&]v=([0-9.]+)/)||[])[1];if(_v){var _h=document.querySelector('.top h1');if(_h)_h.insertAdjacentHTML('beforeend',' <small style="font-size:11px;opacity:.7;font-weight:400">V'+_v+'</small>');}}catch(e){}
 var LS=function(k){try{return localStorage.getItem(k)||'';}catch(e){return '';}};
 var PUB=null;try{PUB=JSON.parse(LS('lf_supa_pub')||'null');}catch(e){PUB=null;}
-var TOK=LS('authToken'),S={rows:[],head:0,upto:0,read:{},open:{},fresh:{},cat:'',busy:false,fails:0};
+var TOK=LS('authToken'),S={rows:[],head:0,upto:0,read:{},open:{},fresh:{},cat:'',today:false,cap:false,busy:false,fails:0};
 var CATS=[['','الكل'],['gl','🧾 قيود وسندات'],['bk','🏨 حجوزات وإشعارات'],['tr','🧳 رحلات'],['mf','🏛️ وزارة'],['vz','🛂 تأشيرات'],['del','🗑️ حذف وإلغاء'],['ot','أخرى']];
 var CN={gl:'قيود',bk:'حجوزات',tr:'رحلات',mf:'وزارة',vz:'تأشيرات',del:'حذف/إلغاء',ok:'اعتماد',ot:'أخرى'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -145,9 +170,9 @@ function pull(){
     return rpc('live_feed',{p_since:S.head||0,p_limit:first?200:200},TOK).then(function(j){
       S.busy=false;S.fails=0;setLive(true);document.getElementById('liveAt').textContent='آخر تحديث '+(j.now||'');
       if(first){S.upto=+j.upto||0;S.read={};(j.ids||[]).forEach(function(x){S.read[x]=1;});}
-      var nw=j.rows||[];S.head=+j.head||S.head;
+      var nw=j.rows||[];if(first)S.cap=nw.length>=200;S.head=+j.head||S.head;
       if(nw.length){var by={};S.rows.forEach(function(r){by[r.id]=1;});nw.forEach(function(r){if(!by[r.id]){r.c=cat(r);S.rows.push(r);if(!first)S.fresh[r.id]=Date.now();}});
-        S.rows.sort(function(a,b){return b.id-a.id;});if(S.rows.length>600)S.rows.length=600;
+        S.rows.sort(function(a,b){return b.id-a.id;});if(S.rows.length>600){S.rows.length=600;S.cap=true;}
         if(!first&&document.hidden)document.title='('+nw.length+') المتابعة اللحظية';}
       if(first||nw.length)draw();
     });
@@ -155,33 +180,57 @@ function pull(){
     if(e&&e.status===403){gate('لا تملك صلاحية المتابعة',String(e.message||''));clearInterval(S.tm);return;}
     setLive(false,'منقطع — يُعاد');if(!S.rows.length)document.getElementById('wrap').innerHTML='<div class="empty">⚠️ '+esc(String((e&&e.message)||e))+'</div>';});
 }
-function draw(){
-  var q=document.getElementById('q').value.trim().toLowerCase(),fu=document.getElementById('fUser').value,un=document.getElementById('fUn').checked;
-  var today=new Date(),td=today.getFullYear()+'-'+('0'+(today.getMonth()+1)).slice(-2)+'-'+('0'+today.getDate()).slice(-2),nT=0,nU=0,us={},allU={},cc={};
-  S.rows.forEach(function(r){allU[r.user]=1;cc[r.c]=(cc[r.c]||0)+1;if(String(r.ts).slice(0,10)===td){nT++;us[r.user]=1;}if(!isRead(r))nU++;});
-  document.getElementById('kToday').textContent=nT;document.getElementById('kUn').textContent=nU;document.getElementById('kUsers').textContent=Object.keys(us).length;
-  document.getElementById('kLast').textContent=S.rows.length?String(S.rows[0].ts).slice(11,16)+' · '+S.rows[0].user:'—';
-  var sel=document.getElementById('fUser'),cur=sel.value,opts=Object.keys(allU).sort();
+var NW=document.documentElement.className==='nw',$=function(i){return document.getElementById(i);};
+function tday(){var t=new Date();return t.getFullYear()+'-'+('0'+(t.getMonth()+1)).slice(-2)+'-'+('0'+t.getDate()).slice(-2);}
+// أول صف ظاهر ومكانه ⇒ بعد إعادة الرسم (حركة جديدة وصلت) القراءة تفضل في مكانها وما تنطّش
+function anchor(){if(!NW)return null;var bar=document.querySelector('.bar').getBoundingClientRect().bottom,a=document.querySelectorAll('#wrap tr.row');for(var i=0;i<a.length;i++){var t=a[i].getBoundingClientRect();if(t.bottom>bar)return (i||t.top<bar)?{id:a[i].getAttribute('data-id'),y:t.top}:null;}return null;}
+function scroller(){var w=document.querySelector('.wrap');return w.scrollHeight>w.clientHeight+1&&getComputedStyle(w).overflowY!=='visible'?w:(document.scrollingElement||document.documentElement);}
+function draw(ev){
+  var q=$('q').value.trim().toLowerCase(),fu=$('fUser').value,un=$('fUn').checked,td=tday(),nT=0,nU=0,us={},allU={},cc={},all=0;
+  S.rows.forEach(function(r){allU[r.user]=1;if(String(r.ts).slice(0,10)===td){nT++;us[r.user]=(us[r.user]||0)+1;}if(!isRead(r))nU++;});S.us=us;
+  var old=S.cap&&S.rows.length?S.rows[S.rows.length-1]:null;   // المحمّل آخر 200 حركة ⇒ «+» لما العدد الحقيقي ممكن يكون أكبر
+  $('kToday').textContent=nT+(old&&String(old.ts).slice(0,10)===td?'+':'');$('kUn').textContent=nU+(old&&!isRead(old)?'+':'');$('kUsers').textContent=Object.keys(us).length;
+  $('kLast').innerHTML=S.rows.length?esc(String(S.rows[0].ts).slice(11,16))+'<span> · '+esc(S.rows[0].user)+'</span>':'—';
+  if(NW){[['cToday',S.today],['cUn',un],['cUsers',!!fu]].forEach(function(x){$(x[0]).className='kpi'+(x[1]?' on':'');$(x[0]).setAttribute('aria-pressed',x[1]?'true':'false');});}
+  var sel=$('fUser'),cur=sel.value,opts=Object.keys(allU).sort();
   if(sel.options.length!==opts.length+1){sel.innerHTML='<option value="">كل المستخدمين</option>'+opts.map(function(u){return '<option'+(u===cur?' selected':'')+'>'+esc(u)+'</option>';}).join('');}
-  document.getElementById('chips').innerHTML=CATS.map(function(c){return '<button class="chip'+(S.cat===c[0]?' on':'')+'" onclick="setCat(\''+c[0]+'\')">'+c[1]+(c[0]&&cc[c[0]]?' <span style="opacity:.7">'+cc[c[0]]+'</span>':'')+'</button>';}).join('');
   var H='',n=0;
   S.rows.forEach(function(r){
-    var rd=isRead(r);if(un&&rd)return;if(fu&&r.user!==fu)return;if(S.cat&&r.c!==S.cat)return;
+    var rd=isRead(r);if(NW){if(un&&rd)return;if(S.today&&String(r.ts).slice(0,10)!==td)return;if(fu&&r.user!==fu)return;}
+    else{cc[r.c]=(cc[r.c]||0)+1;if(un&&rd)return;if(fu&&r.user!==fu)return;if(S.cat&&r.c!==S.cat)return;}
     if(q&&(r.user+' '+r.action+' '+r.record+' '+msgOf(r)+' '+JSON.stringify(r.det||[])).toLowerCase().indexOf(q)<0)return;
-    n++;var op=!!S.open[r.id],fr=S.fresh[r.id]&&Date.now()-S.fresh[r.id]<6000,ts=String(r.ts||'');
-    H+='<tr class="row'+(rd?' rd':' un')+(fr?' fresh':'')+'" onclick="tog('+r.id+')">'+
+    if(NW){cc[r.c]=(cc[r.c]||0)+1;if(S.cat&&r.c!==S.cat)return;}   // عدّاد كل نوع بيتبع باقي الفلاتر
+    n++;var fr=S.fresh[r.id]&&Date.now()-S.fresh[r.id]<6000,ts=String(r.ts||'');
+    H+='<tr class="row'+(rd?' rd':' un')+(fr?' fresh':'')+'" data-id="'+(+r.id)+'" onclick="tog('+r.id+')">'+
       '<td class="c-tm tm">'+esc(ts.slice(11,16))+' <small>'+esc(ts.slice(8,10)+'/'+ts.slice(5,7))+'</small></td>'+
       '<td class="c-usr"><span class="usr"><span class="av" style="background:'+avc(r.user)+'">'+esc(String(r.user||'?').slice(0,1).toUpperCase())+'</span>'+esc(r.user||'')+'</span></td>'+
       '<td class="c-tag"><span class="tag t-'+r.c+'">'+CN[r.c]+'</span></td>'+
       '<td class="c-act act" style="white-space:normal;line-height:1.75">'+esc(msgOf(r))+' <a style="color:#2563eb;font-size:12px;white-space:nowrap;cursor:pointer">↗ التفاصيل</a></td>'+
       '<td class="c-mk"><button class="mk" title="'+(rd?'إرجاعه غير مقروء':'تعليمه مقروءاً')+'" onclick="event.stopPropagation();mark('+r.id+')">'+(rd?'↩':'✓')+'</button></td></tr>';
   });
-  var w=document.getElementById('wrap'),st=w.scrollTop;
+  var ch=$('chips'),cx=ch.scrollLeft;
+  ch.innerHTML=CATS.map(function(c){return '<button class="chip'+(S.cat===c[0]?' on':'')+'" onclick="setCat(\''+c[0]+'\')">'+c[1]+(c[0]&&cc[c[0]]?' <span style="opacity:.7">'+cc[c[0]]+'</span>':'')+'</button>';}).join('');ch.scrollLeft=cx;
+  var parts=[];if(S.today)parts.push('اليوم');if(un)parts.push('غير المقروء');if(fu)parts.push(fu);if(S.cat)parts.push(CN[S.cat]);if(q)parts.push('«'+q+'»');
+  $('fbar').className='fbar'+(parts.length?' show':'');$('fTx').textContent='المعروض: '+n+' · '+parts.join(' + ');
+  var w=$('wrap'),sc=scroller(),st=sc.scrollTop,an=ev==='top'?null:anchor();w.style.minHeight=w.offsetHeight+'px';
   w.innerHTML=n?'<table class="tbl"><thead><tr><th>الوقت</th><th>المستخدم</th><th>النوع</th><th>التنبيه</th><th></th></tr></thead><tbody>'+H+'</tbody></table>':'<div class="empty">'+(un?'✅ لا يوجد غير مقروء':'لا توجد حركات مطابقة')+'</div>';
-  w.scrollTop=st;
+  w.style.minHeight='';sc=scroller();
+  if(ev==='top'){if(sc.scrollTop>0)sc.scrollTop=sc===document.querySelector('.wrap')?0:Math.min(sc.scrollTop,document.querySelector('.bar').parentNode.querySelector('.top').offsetHeight);return;}
+  var el=an&&w.querySelector('tr[data-id="'+an.id+'"]');if(el)sc.scrollTop+=el.getBoundingClientRect().top-an.y;else sc.scrollTop=st;
 }
+// الكروت: اليوم وغير المقروء = فلتر بضغطة ويتلغي بضغطة · النشطون = قائمة بالأسماء والعدد · آخر حركة = تفاصيلها
+window.card=function(k){if(!NW)return;
+  if(k==='today')S.today=!S.today;else if(k==='un')$('fUn').checked=!$('fUn').checked;
+  else if(k==='last'){if(S.rows.length)tog(S.rows[0].id);return;}
+  else{if($('fUser').value){$('fUser').value='';draw('top');return;}usersDlg();return;}
+  draw('top');};
+window.clearF=function(){S.today=false;S.cat='';$('fUn').checked=false;$('fUser').value='';$('q').value='';draw('top');};
+function usersDlg(){var us=S.us||{},L=Object.keys(us).sort(function(a,b){return us[b]-us[a];});dlgClose();
+  var o=document.createElement('div');o.id='lfDlg';o.dir='rtl';o.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:12px';o.onclick=function(e){if(e.target===o)dlgClose();};
+  o.innerHTML='<div style="background:#fff;border-radius:16px;max-width:420px;width:100%;max-height:80vh;overflow:auto"><div style="background:#12263f;color:#fff;padding:10px 14px;display:flex;align-items:center;position:sticky;top:0"><b style="flex:1">المستخدمون النشطون اليوم</b><button class="btn g" onclick="dlgClose()" aria-label="إغلاق">✕</button></div><div class="ul" style="padding:4px 10px 10px">'+(L.length?L.map(function(u,i){return '<button type="button" data-i="'+i+'"><span class="av" style="background:'+avc(u)+'">'+esc(String(u||'?').slice(0,1).toUpperCase())+'</span>'+esc(u)+'<span class="cnt">'+us[u]+'</span></button>';}).join(''):'<div class="empty">لا توجد حركات اليوم</div>')+'</div></div>';
+  o.querySelectorAll('button[data-i]').forEach(function(b){b.onclick=function(){$('fUser').value=L[+b.getAttribute('data-i')];S.today=true;dlgClose();draw('top');};});document.body.appendChild(o);}
 window.draw=draw;
-window.setCat=function(c){S.cat=c;draw();};
+window.setCat=function(c){S.cat=c;draw('top');};
 window.dlgClose=function(){var o=document.getElementById('lfDlg');if(o)o.remove();};
 window.go=function(pg){dlgClose();try{if(window.parent&&window.parent!==window)window.parent.postMessage({lf:'go',page:pg},'*');}catch(e){}};
 // نافذة التفاصيل — نفس نافذة تفاصيل تنبيه الجرس (النص · الوقت · العميل · الرحلة · فتح الشاشة) + جدول التغييرات
